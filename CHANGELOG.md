@@ -5,8 +5,8 @@ Versions are calendar-based (`vYYYY.MM.N`) so they never collide with
 upstream's tags. Each release lists the upstream version it is built on
 separately from the fork's own changes.
 
-Images: `ghcr.io/imgkl/stirling-pdf:<version>` (published by CI on tag push,
-arm64, private).
+Images: `ghcr.io/imgkl/stirling-pdf:<version>` (arm64, private, built from each
+tag by a separate private repository).
 
 ## v2026.12.0 — 2026-12-23
 

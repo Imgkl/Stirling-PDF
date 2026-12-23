@@ -15,7 +15,9 @@ To release:
 1. To take a new upstream release, use GitHub's **Sync fork** button.
 2. Add a section for the new version to `CHANGELOG.md`.
 3. Push a tag with that version.
+4. Start the image build for that tag in the private `Imgkl/stirling-pdf-image` repository.
+5. Once it passes, create a GitHub Release from the tag, using the changelog section as its notes.
 
-CI then applies this fork's changes to the newest upstream release in the branch, checks that a signed PDF can be unlocked, and publishes an arm64 image and a GitHub Release. If any step fails, nothing is published.
+The build applies this fork's changes to the newest upstream release in the tag, checks that a signed PDF can be unlocked, and publishes an arm64 image.
 
-The image is private because it includes parts of Stirling PDF whose [licence](../LICENSE) does not allow redistribution. For the same reason, upstream's own workflows are disabled here.
+The image and its build are private because they include parts of Stirling PDF whose [licence](../LICENSE) does not allow redistribution. GitHub Actions is turned off in this repository, so none of upstream's workflows run here.
