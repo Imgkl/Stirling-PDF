@@ -69,14 +69,23 @@ public final class PdfSessionPermissions {
      */
     public static void requireOwner(PDDocument document, boolean honorOwnerPasswords)
             throws IOException {
+        requireOwnerForRemoval(document, honorOwnerPasswords);
+        if (!document.getSignatureDictionaries().isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Changing protection on signed PDFs is not supported");
+        }
+    }
+
+    /**
+     * Signed PDFs are accepted: decrypting invalidates the signature in the returned copy, which the
+     * interface warns about, and leaves the source untouched.
+     */
+    public static void requireOwnerForRemoval(PDDocument document, boolean honorOwnerPasswords)
+            throws IOException {
         if (honorOwnerPasswords && document.isEncrypted() && !isOwnerAuthenticated(document)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Changing PDF protection requires the permissions password");
-        }
-        if (!document.getSignatureDictionaries().isEmpty()) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN, "Changing protection on signed PDFs is not supported");
         }
     }
 }

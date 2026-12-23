@@ -17,6 +17,9 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
+import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
+import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
+import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -281,6 +284,47 @@ class PasswordProtectionControllerTest {
                     document.isEncrypted() && !PdfPasswordRoles.isOpeningPassword(document, ""),
                     PdfPasswordRoles.hasSeparateOwnerPassword(document, password));
         }
+    }
+
+    @Test
+    void signedPdfsCanBeUnlockedButNotReprotected() throws Exception {
+        byte[] signed;
+        try (var document = new PDDocument();
+                var output = new ByteArrayOutputStream()) {
+            document.addPage(new PDPage());
+            var signature = new PDSignature();
+            signature.setFilter(PDSignature.FILTER_ADOBE_PPKLITE);
+            signature.setSubFilter(PDSignature.SUBFILTER_ADBE_PKCS7_DETACHED);
+            signature.setByteRange(new int[] {0, 1, 2, 3});
+            signature.setContents(new byte[] {1, 2, 3});
+            var form = new PDAcroForm(document);
+            document.getDocumentCatalog().setAcroForm(form);
+            var field = new PDSignatureField(form);
+            field.setValue(signature);
+            form.getFields().add(field);
+            document.protect(new StandardProtectionPolicy(OWNER, USER, new AccessPermission()));
+            document.save(output);
+            signed = output.toByteArray();
+        }
+        assertThrows(
+                ResponseStatusException.class,
+                () -> removeProtection(request(signed, USER)));
+        try (var stream = removeProtection(request(signed, OWNER)).getBody().getInputStream();
+                var copy = Loader.loadPDF(stream.readAllBytes())) {
+            assertFalse(copy.isEncrypted());
+            assertEquals(1, copy.getSignatureDictionaries().size());
+        }
+        try (var stream =
+                        removePasswords(request(signed, USER), OWNER, OWNER, USER)
+                                .getBody()
+                                .getInputStream();
+                var copy = Loader.loadPDF(stream.readAllBytes())) {
+            assertFalse(copy.isEncrypted());
+        }
+        var update = new AddPasswordRequest();
+        update.setFileInput(upload(signed));
+        update.setPreventModify(true);
+        assertThrows(ResponseStatusException.class, () -> changePermissions(update, OWNER));
     }
 
     private MockMultipartFile upload(byte[] bytes) {

@@ -371,6 +371,27 @@ describe("session PDF access", () => {
     ).not.toThrow();
   });
 
+  it("lets a signed protected PDF through to password removal only", async () => {
+    const file = createStirlingFile(new File(["encrypted"], "signed.pdf"));
+    rememberPdfAccess(file, {
+      ...access,
+      signed: true,
+      ownerAuthenticated: true,
+    });
+    await expect(
+      preflightPdfOperation(
+        [file],
+        "/api/v1/security/remove-password",
+        false,
+        vi.fn(),
+      ),
+    ).resolves.toBe(true);
+    for (const endpoint of ["/api/v1/security/add-password", rotate])
+      await expect(
+        preflightPdfOperation([file], endpoint, false, vi.fn()),
+      ).rejects.toThrow("cannot be edited here");
+  });
+
   it("isolates same-name files and drops access when a document closes", () => {
     const first = createStirlingFile(new File(["one"], "locked.pdf"));
     const second = createStirlingFile(new File(["two"], "locked.pdf"));

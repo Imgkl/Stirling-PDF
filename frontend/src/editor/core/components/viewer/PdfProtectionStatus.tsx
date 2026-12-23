@@ -65,6 +65,11 @@ export function PdfProtectionStatus({ file }: { file: StirlingFile }) {
   const [busy, setBusy] = useState(false);
   if (!access?.encrypted)
     return signedPdfEditsBlocked(access) ? <SignedPdfLockedStatus /> : null;
+  const removalBlocked = signedPdfEditsBlocked(access);
+  const signatureNotice = t(
+    "encryptedPdfUnlock.signedRemovalConsequence",
+    "This PDF is digitally signed. A copy without the password will no longer pass signature validation, so keep the original too.",
+  );
   const close = () => {
     setOpened(false);
     setConfirmCopy(false);
@@ -159,6 +164,7 @@ export function PdfProtectionStatus({ file }: { file: StirlingFile }) {
                   "The copy will have no passwords or restrictions. The original stays protected.",
                 )}
               </Text>
+              {access.signed && <Text size="sm">{signatureNotice}</Text>}
               {error && (
                 <Text role="alert" c="var(--c-danger)" size="sm">
                   {error}
@@ -258,10 +264,12 @@ export function PdfProtectionStatus({ file }: { file: StirlingFile }) {
               })}
               {access.signed && (
                 <Text size="sm">
-                  {t(
-                    "encryptedPdfUnlock.signedReadOnly",
-                    "This signed PDF can be viewed, but cannot be edited here.",
-                  )}
+                  {removalBlocked
+                    ? t(
+                        "encryptedPdfUnlock.signedReadOnly",
+                        "This signed PDF can be viewed, but cannot be edited here.",
+                      )
+                    : signatureNotice}
                 </Text>
               )}
               {!hasPdfPermissionOverride(access) && (
@@ -295,7 +303,7 @@ export function PdfProtectionStatus({ file }: { file: StirlingFile }) {
               </Button>
               <Button
                 variant="secondary"
-                disabled={access.signed}
+                disabled={removalBlocked}
                 onClick={() => {
                   close();
                   handleToolSelect("removePassword");
@@ -305,7 +313,7 @@ export function PdfProtectionStatus({ file }: { file: StirlingFile }) {
               </Button>
               <Button
                 variant="quiet"
-                disabled={access.signed}
+                disabled={removalBlocked}
                 onClick={() => setConfirmCopy(true)}
               >
                 {t(

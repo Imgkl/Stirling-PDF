@@ -237,7 +237,8 @@ export async function preflightPdfOperation(
           "This tool cannot yet preserve this PDF's protection.",
         ),
       );
-    if (access?.signed)
+    // Removing the password returns a decrypted copy, so there is no protection left to restore.
+    if (access?.signed && endpoint !== "/api/v1/security/remove-password")
       throw new Error(
         i18n.t(
           "encryptedPdfUnlock.signedReadOnly",

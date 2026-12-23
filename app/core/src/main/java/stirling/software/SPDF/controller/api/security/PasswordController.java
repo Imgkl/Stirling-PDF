@@ -111,7 +111,7 @@ public class PasswordController {
                         ? pdfDocumentFactory.load(fileInput, credential, true)
                         : pdfDocumentFactory.load(fileInput, credential)) {
             if (request.isRemoveAll()) {
-                PdfSessionPermissions.requireOwner(
+                PdfSessionPermissions.requireOwnerForRemoval(
                         document, applicationProperties.getSecurity().isHonorOwnerPasswords());
                 document.setAllSecurityToBeRemoved(true);
             } else if (selective) {
@@ -165,7 +165,7 @@ public class PasswordController {
         if (!removeOpening && !removeOwner) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a password to remove");
         }
-        PdfSessionPermissions.requireOwner(document, false);
+        PdfSessionPermissions.requireOwnerForRemoval(document, false);
         boolean openingSet =
                 document.isEncrypted() && !PdfPasswordRoles.isOpeningPassword(document, "");
         boolean ownerSet = PdfPasswordRoles.hasSeparateOwnerPassword(document, credential);
