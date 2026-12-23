@@ -1,6 +1,16 @@
 # Stock Stirling PDF with this branch's frontend and two backend classes swapped in.
-# Run build.sh, which produces frontend/dist first.
+# Built and published by .github/workflows/unlock-image.yml.
 ARG STIRLING_VERSION
+FROM node:24-bookworm-slim AS frontend
+WORKDIR /w/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . /w
+ENV VITE_API_BASE_URL=/ VITE_INCLUDE_PORTAL=true UV_THREADPOOL_SIZE=16 NODE_OPTIONS=--max-old-space-size=6144
+RUN npx tsx scripts/setup-env.mts --proprietary && node scripts/generate-og-metadata.mjs >/dev/null
+RUN npx vitest run pdfSessionUnlock FileContext.pendingUnlock useRemovePasswordOperation
+RUN npx vite build --mode proprietary
+
 FROM stirlingtools/stirling-pdf:${STIRLING_VERSION} AS stock
 
 FROM eclipse-temurin:25-jdk-noble AS patch
@@ -10,7 +20,7 @@ COPY --from=stock /app/app.jar /app/app.jar
 COPY --from=stock /app/lib/ /app/lib/
 COPY app/core/src/main/java/stirling/software/SPDF/service/PdfSessionPermissions.java \
      app/core/src/main/java/stirling/software/SPDF/controller/api/security/PasswordController.java /src/
-COPY frontend/dist/ /dist/
+COPY --from=frontend /w/frontend/dist/ /dist/
 RUN set -eu; \
     mkdir /classes /jar; \
     javac -parameters -proc:full -processorpath /lombok.jar -cp "/app/app.jar:/app/lib/*:/lombok.jar" \

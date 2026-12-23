@@ -1,4 +1,0 @@
-*
-!frontend/dist
-!app/core/src/main/java/stirling/software/SPDF/service/PdfSessionPermissions.java
-!app/core/src/main/java/stirling/software/SPDF/controller/api/security/PasswordController.java
