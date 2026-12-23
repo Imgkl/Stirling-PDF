@@ -1,23 +1,24 @@
-name: Unlock image
+name: Create release
 
-# Tag v<upstream release>-unlock.<n> to publish ghcr.io/imgkl/stirling-pdf:<upstream release>-unlock.<n>.
-# The tag can sit on any commit of this branch: the build applies the branch's own changes to the
-# upstream release named in the tag, so syncing the fork with upstream's main is harmless.
-# Keep that package private: the image contains Stirling code whose licence forbids redistribution.
+# Tag v<YYYY>.<MM>.<N> to publish ghcr.io/imgkl/stirling-pdf:<tag> and a GitHub Release with that
+# version's CHANGELOG.md section. The build applies this fork's changes to the newest upstream
+# release it contains, so commits synced from upstream's main after that release are left out.
+# Keep the package private: the image contains Stirling code whose licence forbids redistribution.
 # For the same reason, do not upload build output as an artifact, since this repository is public.
 on:
   push:
-    tags: ["v*-unlock.*"]
+    tags: ["v20[0-9][0-9].*"]
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 env:
   IMAGE: ghcr.io/imgkl/stirling-pdf
+  TAG: ${{ github.ref_name }}
 
 jobs:
-  image:
+  release:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:
@@ -26,19 +27,22 @@ jobs:
           fetch-depth: 0
           filter: blob:none
 
-      - name: Read versions from the tag
+      - name: Read the release notes
         run: |
-          tag="${GITHUB_REF_NAME#v}"
-          echo "TAG=$tag" >> "$GITHUB_ENV"
-          echo "UPSTREAM=${tag%-unlock.*}" >> "$GITHUB_ENV"
+          awk -v tag="$TAG" '/^## /{on=($2==tag); next} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "::error::CHANGELOG.md has no section for $TAG"; exit 1; }
 
-      - name: Apply this branch's changes to the upstream release
+      - name: Apply this fork's changes to the upstream release
         run: |
           git remote add upstream https://github.com/Stirling-Tools/Stirling-PDF.git
-          git fetch -q --no-tags upstream main "refs/tags/v$UPSTREAM:refs/tags/v$UPSTREAM"
-          git diff --binary "$(git merge-base upstream/main HEAD)" HEAD > "$RUNNER_TEMP/unlock.patch"
-          git checkout -q "v$UPSTREAM"
-          git apply --3way --index "$RUNNER_TEMP/unlock.patch"
+          git fetch -q --tags upstream main
+          base=$(git merge-base upstream/main HEAD)
+          release=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude 'v20[0-9][0-9].*' --exclude '*-*' "$base")
+          echo "UPSTREAM=${release#v}" >> "$GITHUB_ENV"
+          echo "Upstream release: $release"
+          git diff --binary "$base" HEAD -- app frontend docker/unlock > "$RUNNER_TEMP/fork.patch"
+          git checkout -q "$release"
+          git apply --3way --index "$RUNNER_TEMP/fork.patch"
           git diff --cached --stat
 
       - name: Build
@@ -72,3 +76,8 @@ jobs:
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE:$TAG"
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

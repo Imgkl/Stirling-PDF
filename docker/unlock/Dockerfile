@@ -1,5 +1,5 @@
-# Stock Stirling PDF with this branch's frontend and two backend classes swapped in.
-# Built and published by .github/workflows/unlock-image.yml.
+# Stock Stirling PDF with this fork's frontend and two backend classes swapped in.
+# Built and published by .github/workflows/fork-release.yml.
 ARG STIRLING_VERSION
 FROM node:24-bookworm-slim AS frontend
 WORKDIR /w/frontend
